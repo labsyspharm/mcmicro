@@ -6,6 +6,8 @@
 
 * An unrecognized `qc-files` value (after `inherit` is resolved to `publish_dir_mode`) now stops the pipeline at startup with `Unknown qc-files mode`. Valid values are `copy`, `move`, `link`, `symlink`, `rellink`, `copyNoFollow` and `inherit`.
 
+* Removed the unused Sage Bionetworks configuration, `config/nf/sage.config`. It did not work with the current pipeline: `-c config/nf/sage.config` stopped at startup with `Unrecognized parameter config_profile_description`. An up-to-date Sage profile is welcome as a new contribution.
+
 ### 2026-11-25
 
 * The minimum supported Nextflow version is now 25.04.7 (previously 22.04.3). The requirement applies to every script in the repository, including `exemplar.nf` and `roadie.nf`. To update Nextflow, run `nextflow self-update`.

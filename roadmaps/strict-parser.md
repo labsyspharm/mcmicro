@@ -789,9 +789,14 @@ without them:
 
 - `setup/O2ext.nf:4`: add the `script:` label. Keep the single-quoted
   shell string so `$HOME` is still expanded by the shell, not Nextflow.
-- `config/nf/sage.config:85` and onward: function definitions (`def factor`,
-  `def check_max`) are not allowed in strict config files. Inline the logic
-  into the closures that use it, or move it into a `lib/` class.
+- ~~`config/nf/sage.config:85` and onward: function definitions (`def factor`,
+  `def check_max`) are not allowed in strict config files.~~ **Removed the
+  file instead** (decision 6). It was unused: nothing in the repository
+  referenced it, and `main.nf` could not run with it even before the
+  migration (`-c config/nf/sage.config` stops with `Unrecognized parameter
+  config_profile_description` from `Opts.validateWFParams`, before any task
+  runs; checked on 26.10.2, legacy). Users who still need a Sage profile can
+  contribute an up-to-date one.
 - `config/nf/lsp.config:37,56`: implicit `it` (warning only).
 - `roadie.nf:92`: `params.out = '.'` inside the workflow → move to the top
   level (warning).
@@ -803,7 +808,6 @@ capture is the resolved configuration. No exemplar data is needed.
 |---|---|
 | `lsp.config` | `nextflow config -profile O2LSP` and `nextflow config -profile O2LSP,GPU`, diffed against the baseline |
 | `O2ext` profile | `nextflow config -profile O2ext`, which also re-checks the earlier `$HOME` fix |
-| `sage.config` | `nextflow config -c config/nf/sage.config`. It sets no executor, so also run E1-viz with `-c config/nf/sage.config` to evaluate the resource closures (`factor`, `check_max`) on real tasks. If that run already fails in the baseline (e.g. because its extra `params` are rejected by `Opts.validateWFParams`), record it as a pre-existing problem and compare the config output only. |
 | `setup/O2ext.nf` | lint only; it writes into `$HOME` and needs `/n/groups` |
 
 ### Phase 6 — Verification and release
@@ -847,6 +851,10 @@ capture is the resolved configuration. No exemplar data is needed.
 5. **Command-line types are converted using explicit types in
    `config/schema.yml`** (`string`, `boolean`, `auto`), applied only to
    Strings in `Opts.cleanParams` (Phase 4).
+6. **`config/nf/sage.config` is removed, not migrated** (Phase 5). The
+   pipeline already failed with it before the migration, which shows it was
+   unused. A Sage profile, if still needed, should be a new, up-to-date
+   contribution.
 
 ## Future work
 
@@ -980,3 +988,5 @@ constraints*). Each needs a separate fix.
     progress table, so its `tasks.txt` was empty. Fixed in `run.sh`. On
     25.04.7, a process with several tasks is counted once. E1-seg-multi on
     26.10.2 (legacy) was rerun after the harness was edited while it ran.
+- **Phase 5 (in progress):** `config/nf/sage.config` removed (decision 6);
+  `setup/O2ext.nf`, `lsp.config` and `roadie.nf` `params.out` remain.
