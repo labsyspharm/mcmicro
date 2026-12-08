@@ -782,14 +782,14 @@ under the strict parser too, with no String/Boolean exception.
 | N-unknown | `--in P --stop-at registration --not-a-param 1` and `--illum` (deprecated) must fail with the same messages as the baseline |
 | E2-dearray | `tma: true` from the project's own `params.yml` still enables dearray |
 
-### Phase 5 — Other files the linter flags (not part of `main.nf`)
+### Phase 5 — Other files the linter flags (not part of `main.nf`) [Done]
 
 These do not block `main.nf`, but `nextflow lint .` will not be clean
 without them:
 
-- `setup/O2ext.nf:4`: add the `script:` label. Keep the single-quoted
+- [x] `setup/O2ext.nf:4`: add the `script:` label. Keep the single-quoted
   shell string so `$HOME` is still expanded by the shell, not Nextflow.
-- ~~`config/nf/sage.config:85` and onward: function definitions (`def factor`,
+- [x] ~~`config/nf/sage.config:85` and onward: function definitions (`def factor`,
   `def check_max`) are not allowed in strict config files.~~ **Removed the
   file instead** (decision 6). It was unused: nothing in the repository
   referenced it, and `main.nf` could not run with it even before the
@@ -797,18 +797,27 @@ without them:
   config_profile_description` from `Opts.validateWFParams`, before any task
   runs; checked on 26.10.2, legacy). Users who still need a Sage profile can
   contribute an up-to-date one.
-- `config/nf/lsp.config:37,56`: implicit `it` (warning only).
-- `roadie.nf:92`: `params.out = '.'` inside the workflow → move to the top
-  level (warning).
+- [x] `config/nf/lsp.config:37,56`: implicit `it` (warning only). Named the
+      closure parameter `ext`.
+- [x] `roadie.nf:92`: `params.out = '.'` inside the workflow → move to the top
+      level (warning). `roadie.nf` is included by `modules/segmentation.nf`,
+      so a probe checked first whether a top-level `params.x = ...` in an
+      included script shows up in the including script's `params` (25.04.7
+      and 26.10.2, both parsers). It does not, so `Opts.validateWFParams`
+      never sees `out`.
+- [x] Make the CI `lint` job required (drop `continue-on-error`).
+      `nextflow lint` exits with 1 when it finds errors.
 
-**Testing.** These are cluster configs, so instead of a pipeline run, the
-capture is the resolved configuration. No exemplar data is needed.
+**Testing.** Except for `roadie.nf`, these are cluster configs, so instead
+of a pipeline run, the capture is the resolved configuration. No exemplar
+data is needed; the `roadie.nf` checks reuse the E1 registration seed.
 
 | Check | Command |
 |---|---|
 | `lsp.config` | `nextflow config -profile O2LSP` and `nextflow config -profile O2LSP,GPU`, diffed against the baseline |
 | `O2ext` profile | `nextflow config -profile O2ext`, which also re-checks the earlier `$HOME` fix |
 | `setup/O2ext.nf` | lint only; it writes into `$HOME` and needs `/n/groups` |
+| `roadie.nf` `params.out` | R-cli (its `--do recyze` run passes `--out`), plus R-outdefault: the same `--do recyze` without `--out` must write the output into the launch directory |
 
 ### Phase 6 — Verification and release
 
@@ -868,6 +877,19 @@ constraints*). Each needs a separate fix.
   (`roadie.nf:102`, `roadie.nf:112`) is always false. Phase 1's R-cli case
   matched only because the baseline and the candidates printed the same help.
   Once this is fixed, R-cli should check for the task list explicitly.
+
+- **Under the strict parser, `-profile O2LSP,GPU` loses the O2LSP GPU
+  settings.** The legacy config parser applies profiles in the order they are
+  defined in `nextflow.config`, so `O2LSP` (defined after `GPU`) always wins.
+  The strict config parser applies them in command-line order, so with
+  `-profile O2LSP,GPU` the `GPU` profile overrides `segmentation:worker` with
+  `queue = 'gpu'` and `clusterOptions = '--gres=gpu:1'`: the QOS-based
+  `gpu_quad` selection and the V100 node exclusion are lost. `GPU,O2LSP`
+  behaves as before. Seen with `nextflow config` on 26.10.2 in Phase 5. The
+  code from before Phase 5 behaves the same: the difference comes from the
+  parser, not from the migration's changes. Fix options: document
+  `GPU,O2LSP`, or stop setting `segmentation:worker` in `GPU` when `O2LSP`
+  already does (`O2LSP` already sets the GPU `singularity.runOptions`).
 
 ## Progress
 
@@ -988,5 +1010,21 @@ constraints*). Each needs a separate fix.
     progress table, so its `tasks.txt` was empty. Fixed in `run.sh`. On
     25.04.7, a process with several tasks is counted once. E1-seg-multi on
     26.10.2 (legacy) was rerun after the harness was edited while it ran.
-- **Phase 5 (in progress):** `config/nf/sage.config` removed (decision 6);
-  `setup/O2ext.nf`, `lsp.config` and `roadie.nf` `params.out` remain.
+- **Phase 5:** all items done. `config/nf/sage.config` removed (decision 6);
+  `setup/O2ext.nf` has a `script:` label; `lsp.config` names its closure
+  parameter; `roadie.nf` sets `params.out` at the top level. `nextflow lint .`
+  (26.10.2) is clean for the whole repository, with no errors and no
+  warnings, and the CI `lint` job is now required.
+  - Configs: on 25.04.7 (legacy) and 26.10.2 (legacy), `nextflow config` for
+    `O2LSP`, `O2LSP,GPU` and `O2ext` matches the baseline, except for the
+    `trace_report_suffix` timestamp and the edited closure text. `O2ext` is
+    identical. Under the strict parser (26.10.2), the output differs from the
+    legacy baseline in ways unrelated to Phase 5: block order, `$in` printed
+    as `null`, and the `O2LSP,GPU` profile order (see *Future work*).
+    Compared with the pre-Phase 5 code under the strict parser, the only
+    difference is the closure text.
+  - `roadie.nf`: R-cli and R-outdefault (new, see *Testing*) on 25.04.7
+    (legacy), 26.10.2 (legacy) and 26.10.2 (strict) match the baseline: exit
+    codes, help output and the published `project_crop.ome.tif` (in `--out`,
+    and in the launch directory without `--out`). 25.04.7 differs in console
+    format only, as in Phase 3.

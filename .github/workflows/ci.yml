@@ -29,10 +29,9 @@ on:
 
 jobs:
 
-  # Reports strict parser errors; informational until the migration in roadmaps/strict-parser.md is done
+  # Fails on strict parser lint errors (see roadmaps/strict-parser.md)
   lint:
     runs-on: ubuntu-latest
-    continue-on-error: true
     env:
       NXF_VER: 26.10.2
     steps:

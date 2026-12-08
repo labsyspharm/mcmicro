@@ -94,10 +94,11 @@ workflow roadie {
 }
 
 // Command-line interface
-workflow {
-    // By default, write all output to the current directory
-    params.out = '.'
 
+// By default, write all output to the current directory
+params.out = '.'
+
+workflow {
     if((params.containsKey('help') && (params.help instanceof Boolean)) ||
      (!params.containsKey('help') && 
       !params.containsKey('do') && 

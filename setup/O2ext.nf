@@ -1,6 +1,7 @@
 process O2ext {
     executor 'local'
-    
+
+    script:
     '''
     rm -rfv $HOME/.mcmicro
     mkdir -pv $HOME/.mcmicro
