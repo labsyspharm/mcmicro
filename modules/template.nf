@@ -4,6 +4,9 @@ A template for adding new modules to MCMICRO
 Step 1: Add module specs to config/defaults.yml
 
   a: Add a flag specifying whether the module should be run to workflow:
+     Every new workflow parameter also needs a type (string, boolean or
+     auto) under workflow: in config/schema.yml, e.g. report: boolean.
+     Without it, the parameter is rejected as unrecognized.
   b: Add default module options to options:
   c: Add module name and container specs to modules:
 

@@ -72,14 +72,73 @@ static def collectNames(m) {
 }
 
 /**
+ * Loads the schema of workflow parameters and checks the declared types
+ *
+ * @param fns filename of the schema
+ */
+static def loadSchema(fns) {
+    Map schema = new Yaml().load(new File(fns))
+    def types = ['string', 'boolean', 'auto']
+    schema.workflow.each{ key, type ->
+        if(!types.contains(type)) {
+            String msg = "Parameter " + key + " has unknown type " + type +
+                " in " + fns + "; valid types are " + types.join(', ')
+            throw new Exception(msg)
+        }
+    }
+    schema
+}
+
+/**
+ * Converts a String the way Nextflow's legacy parser converts command-line
+ *   values: true/false (any case) to Boolean, whole numbers to Integer
+ *   (or Long), decimals to Double. Anything else stays a String.
+ */
+static def autoType(String s) {
+    if(s.toLowerCase() == 'true') return Boolean.TRUE
+    if(s.toLowerCase() == 'false') return Boolean.FALSE
+    if(s ==~ /-?\d+(\.\d+)?/) {
+        if(s.isInteger()) return s.toInteger()
+        if(s.isLong()) return s.toLong()
+        if(s.isDouble()) return s.toDouble()
+    }
+    s
+}
+
+/**
+ * Converts a parameter value to its type in the schema. Under the strict
+ *   syntax parser, every command-line value arrives as a String.
+ *   Other values are already typed and are left as is, except that a
+ *   boolean parameter only accepts true or false under either parser.
+ *
+ * @param key parameter name
+ * @param val parameter value
+ * @param type 'string', 'boolean' or 'auto' (see config/schema.yml)
+ */
+static def convertParam(key, val, type) {
+    if(type == 'boolean') {
+        if(val == null || val instanceof Boolean) return val
+        if(val instanceof String && val.toLowerCase() in ['true', 'false'])
+            return val.toLowerCase() == 'true'
+        throw new Exception("Parameter " + key + " expects true or false")
+    }
+    if(type == 'auto' && val instanceof String) return autoType(val)
+    val
+}
+
+/**
  * Cleans up a list of parameters by removing
  *   camelCase versions and predefined keywords, and by sorting the remaining
- *   parameters into workflow: and options: buckets
+ *   parameters into workflow: and options: buckets. Values are converted to
+ *   the types declared in the schema; module options are treated as auto.
+ *   Unknown and deprecated parameters are left unconverted for
+ *   validateWFParams() to report.
  *
  * @param pars a Map of parameters
  * @param mspecs a Map of module specifications
+ * @param schema the schema of workflow parameters, as loaded by loadSchema()
  */
-static def cleanParams(pars, mspecs) {
+static def cleanParams(pars, mspecs, schema) {
     Map workflow = [:]
     Map options = [:]
 
@@ -98,7 +157,9 @@ static def cleanParams(pars, mspecs) {
         String keysn = Opts.camel2snake(key)
         String keyc = keysn.replaceAll( /-opts$/, '' )
         if(names.contains(keyc))
-            options[keyc] = val
+            options[keyc] = convertParam(keysn, val, 'auto')
+        else if(schema.workflow.containsKey(keysn))
+            workflow[keysn] = convertParam(keysn, val, schema.workflow[keysn])
         else
             workflow[keysn] = val
     }
@@ -110,12 +171,9 @@ static def cleanParams(pars, mspecs) {
  * Validates workflow parameters against a schema
  *
  * @param wfp workflow parameters
- * @param fns filename of the schema
+ * @param schema the schema of workflow parameters, as loaded by loadSchema()
  */
-static def validateWFParams(wfp, fns) {
-    // Parse the schema
-    Map schema = new Yaml().load(new File(fns))
-
+static def validateWFParams(wfp, schema) {
     // Validate workflow parameters against the schema
     wfp.each{ key, val ->
         // Check for deprecated parameters
@@ -126,7 +184,7 @@ static def validateWFParams(wfp, fns) {
         }
 
         // Check for unrecognized parameters
-        if(!schema.workflow.contains(key)) {
+        if(!schema.workflow.containsKey(key)) {
             throw new Exception("Unrecognized parameter " + key)
         }
     }
@@ -190,9 +248,10 @@ static def parseParams(gp, fns, fnw) {
 
     // Override workflow parameters and module options with
     //   command-line arguments (cla), as appropriate
-    Map cla = cleanParams(gp, mcp.modules)
+    Map schema = loadSchema(fns)
+    Map cla = cleanParams(gp, mcp.modules, schema)
     updateMap(mcp, cla)
-    validateWFParams(mcp.workflow, fns)
+    validateWFParams(mcp.workflow, schema)
 
     // Select the background module based on --background-method
     mcp.modules['background'] = mcp.modules['background'].findAll{

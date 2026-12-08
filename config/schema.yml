@@ -1,30 +1,45 @@
+# Workflow parameters and their types. Every workflow parameter must be
+#   listed here; any other key under workflow: is rejected.
+#
+# Under Nextflow's strict syntax parser, every value given on the command line
+#   (--tma false) arrives as a String. Opts.cleanParams converts it according
+#   to the type below. Values from YAML files, and values that are already
+#   typed (legacy parser), are left unchanged.
+#
+#   string   the value is kept as is (text, paths, comma-separated lists)
+#   boolean  true or false (case-insensitive); any other value is an error
+#   auto     the conversion of Nextflow's legacy parser: true/false become
+#            Booleans, whole numbers Integers, decimals Doubles, and anything
+#            else (e.g. '1 5') stays a String
+#
+# Module options (--<module>-opts) are not listed here and are treated as auto.
 workflow:
-  - sample-name
-  - start-at
-  - stop-at
-  - qc-files
-  - tma
-  - viz
-  - multi-formats
-  - single-formats
-  - illumination
-  - segmentation
-  - segmentation-channel
-  - segmentation-recyze
-  - segmentation-nuclear-channel
-  - segmentation-membrane-channel
-  - segmentation-max-projection
-  - downstream
-  - ilastik-model
-  - mesmer-model
-  - background
-  - staging-method
-  - cellpose-model
-  - background-method
-  - flowsom-model
-  - scanpy-model
-  - fastpg-model
-  - naivestates-model
+  sample-name: string
+  start-at: string
+  stop-at: string
+  qc-files: string
+  tma: boolean
+  viz: boolean
+  multi-formats: string
+  single-formats: string
+  illumination: boolean
+  segmentation: string                    # comma-separated list of modules
+  segmentation-channel: auto              # one channel (1) or several ('1 5')
+  segmentation-recyze: boolean
+  segmentation-nuclear-channel: auto
+  segmentation-membrane-channel: auto
+  segmentation-max-projection: boolean
+  downstream: string                      # comma-separated list of modules
+  ilastik-model: string                   # path
+  mesmer-model: string                    # path
+  background: boolean
+  staging-method: string
+  cellpose-model: string                  # path
+  background-method: string
+  flowsom-model: string                   # path
+  scanpy-model: string                    # path
+  fastpg-model: string                    # path
+  naivestates-model: string               # path
 deprecated:
   quantification-mask: "--quant-opts '--masks ...'"
   illum: --start-at illumination

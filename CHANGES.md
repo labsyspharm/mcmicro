@@ -1,6 +1,9 @@
 
 ### 2026-12-07
 
+* Workflow parameters now have types, declared in `config/schema.yml` (`string`, `boolean` or `auto`); see the [workflow parameter documentation](docs/parameters/workflow.md#parameter-types). Command-line values are converted to these types, so they behave the same under Nextflow's legacy and strict syntax parsers (`--tma false` no longer turns into the text `"false"` under the strict parser, which enabled the step).
+* A `boolean` workflow parameter (e.g., `tma`, `viz`, `background`) now accepts only `true` or `false`. Any other value, such as `--tma yes` or `--tma 1`, stops the pipeline at startup with `Parameter tma expects true or false`. Previously, such values were accepted and treated as `true` (or `false` for `0`).
+
 * An unrecognized `qc-files` value (after `inherit` is resolved to `publish_dir_mode`) now stops the pipeline at startup with `Unknown qc-files mode`. Valid values are `copy`, `move`, `link`, `symlink`, `rellink`, `copyNoFollow` and `inherit`.
 
 ### 2026-11-25

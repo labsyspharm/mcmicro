@@ -684,7 +684,7 @@ skipped exactly as in the baseline. Under the strict parser, also check the
 | R-cli | `showHelp` gating in the roadie CLI; `--help recyze` under the strict parser (`runTask` fix). Also run `--do recyze` once, to check that the CLI still moves the output to `--out` |
 | N-noreg | registration gated off by `--start-at`, and the missing `registration/` still fails with the same message |
 
-### Phase 4 — Type-coerce command-line parameters
+### Phase 4 — Type-coerce command-line parameters [Done]
 
 Required for correctness under the strict parser (finding 4). The linter cannot
 catch this.
@@ -695,7 +695,7 @@ to that type. Conversion only happens where a type asks for it, so text such
 as `sample-name: "001"` is never turned into a number. Under the legacy parser
 the values are already typed, so the conversion does nothing.
 
-- [ ] **Change the schema format.** `workflow:` becomes a map of name → type
+- [x] **Change the schema format.** `workflow:` becomes a map of name → type
       instead of a list of names. `deprecated:` is unchanged.
 
       ```yaml
@@ -723,22 +723,26 @@ the values are already typed, so the conversion does nothing.
         # ...
       ```
 
-- [ ] **Type meanings:**
+- [x] **Type meanings:**
   - `string`: left unchanged.
   - `boolean`: `"true"` / `"false"` → Boolean. Any other String is an error
     (`Parameter tma expects true or false`). This is a deliberate change for
     invalid input only: today `--tma yes` silently becomes a truthy String
-    under both parsers. Note it in `CHANGES.md`.
+    under both parsers. Note it in `CHANGES.md`. (Done with one addition:
+    a value that is neither a Boolean nor a String, e.g. `--tma 1`, which the
+    legacy parser turns into Integer `1`, is rejected too. Otherwise
+    `--tma 1` would run under the legacy parser and fail under the strict
+    one.)
   - `auto`: the same conversion the legacy parser applies to command-line
     values (`"true"`/`"false"` → Boolean, whole numbers → Integer, decimals →
     Double, anything else stays a String). Check the exact rules against the
     legacy parser in 26.10.2 rather than reimplementing them from memory;
     finding 4 is the starting point.
-- [ ] **Module options** (`--<module>-opts`) are not in the schema. Treat them
+- [x] **Module options** (`--<module>-opts`) are not in the schema. Treat them
       as `auto`, so that e.g. `--imagej-rolling-ball-opts 100` is recorded in
       `qc/params.yml` the same way as under the legacy parser (Integer). The
       command line passed to the tool is the same either way.
-- [ ] **Where to convert:** in `Opts.cleanParams`, which handles only Nextflow's
+- [x] **Where to convert:** in `Opts.cleanParams`, which handles only Nextflow's
       `params` (command-line arguments, top-level `-params-file` keys, and
       config `params`). Pass the loaded schema in from `Opts.parseParams`.
       Values from the project's `params.yml` and the `--params` file are loaded
@@ -746,14 +750,14 @@ the values are already typed, so the conversion does nothing.
       are left untouched, which keeps the documented priority order (see
       *Goal and constraints*) and the values in those files exactly as they
       are.
-- [ ] **Only convert Strings.** A value that is already typed (from the legacy
+- [x] **Only convert Strings.** A value that is already typed (from the legacy
       parser or from YAML) is left as is.
-- [ ] **Unknown and deprecated keys** are left unconverted, so that
+- [x] **Unknown and deprecated keys** are left unconverted, so that
       `validateWFParams` reports them with the same errors as today.
-- [ ] **Update `Opts.validateWFParams`** (`Opts.groovy:129`):
+- [x] **Update `Opts.validateWFParams`** (`Opts.groovy:129`):
       `schema.workflow.contains(key)` → `schema.workflow.containsKey(key)`. It
       is the only reader of `config/schema.yml`.
-- [ ] **Document the type** of each parameter in the schema comments and in
+- [x] **Document the type** of each parameter in the schema comments and in
       `docs/parameters/workflow.md`, and add the rule "every new workflow
       parameter needs a type in `config/schema.yml`" to the module template
       (`modules/template.nf`, Step 1).
@@ -820,8 +824,8 @@ capture is the resolved configuration. No exemplar data is needed.
       strict-parser candidate. It must be identical (finding 4).
 - [ ] T-priority on all three candidate runtimes matches the expected table
       exactly, values and types.
-- [ ] Update `CHANGES.md`, remove the `NXF_SYNTAX_PARSER=v1` workaround from
-      the docs, and close #59.
+- [ ] Update `CHANGES.md` and remove the `NXF_SYNTAX_PARSER=v1` workaround from
+      the docs.
 
 ## Decisions
 
@@ -936,3 +940,43 @@ constraints*). Each needs a separate fix.
     is moved to `--out` on every runtime. 25.04.7 prints a different console
     banner and no `[ERROR]` prefix, so its R-cli and N-noreg console captures
     differ in format only.
+- **Phase 4:** all items done. `config/schema.yml` declares a type for every
+  workflow parameter; `Opts.loadSchema` checks the types, and
+  `Opts.cleanParams` converts command-line values with `Opts.convertParam`
+  (module options as `auto`). The schema is loaded once in `parseParams` and
+  passed to `cleanParams` and `validateWFParams`. The types are documented in
+  `docs/parameters/workflow.md` (a *Parameter types* section and a **Type:**
+  line per parameter), in `modules/template.nf` and in `CHANGES.md`.
+  Strict lint of the main pipeline: unchanged (no errors; the `roadie.nf`
+  `params.out` warning remains for Phase 5).
+  - `auto` was checked against the legacy parser on 26.10.2 and 25.04.7 with
+    24 probe values: `true`/`false` in any case → Boolean; `-?\d+(\.\d+)?` →
+    Integer, then Long, then Double (`007` → `7`, `1.50` → `1.5`, a 21-digit
+    number → `1.0E21`); everything else stays a String (`1e5`, `+3`, `.5`,
+    `1.`, `0x10`, `1 5`, `Infinity`). `Opts.autoType` gives the same result
+    for all 24. A bare flag, and `--x ''`, arrive as `true` / `"true"`.
+  - Candidates 25.04.7 (legacy), 26.10.2 (legacy) and 26.10.2 (strict) match
+    the baseline on T-types (two runs), T-precedence, T-paramsfile,
+    T-priority P0–P5, E1-recyze, E1-seg-multi, AF-backsub,
+    AF-rollingball-opts (AF-rollingball with `--imagej-rolling-ball-opts 100`),
+    N-unknown (two runs) and E2-dearray: identical exit codes, `tasks.txt`,
+    `commands/`, published file lists and error messages, and `params.yml`
+    identical **without** the Phase 3 string exception. T-priority matches the
+    table (values and types) on the baseline and on all three candidates.
+    Checksum differences are confined to the same nondeterministic outputs as
+    in Phases 1–3 (the same 40 files on every candidate). T-badbool differs as
+    expected: the baseline accepts `--tma yes` and runs ashlar; every candidate
+    stops with `Parameter tma expects true or false` and runs no tasks.
+  - Known limitation: keys at the top level of a `-params-file` also go through
+    `cleanParams`, because Nextflow merges them into `params`. So a quoted
+    String there (e.g. `segmentation-channel: '2'`) is converted like a
+    command-line value, and a boolean key with a non-Boolean value is
+    rejected. The `workflow:` section of a `-params-file`, the project's
+    `params.yml` and `--params` files are not affected. Top-level
+    `-params-file` keys are not documented, so this is not mentioned in the
+    user docs.
+  - Harness: AF-rollingball-opts runs without a trace (no `ps` in the
+    container), and the console-log parser did not recognize the 25.04.7
+    progress table, so its `tasks.txt` was empty. Fixed in `run.sh`. On
+    25.04.7, a process with several tasks is counted once. E1-seg-multi on
+    26.10.2 (legacy) was rerun after the harness was edited while it ran.
