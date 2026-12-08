@@ -19,8 +19,6 @@ process mcquant {
       path '*.csv', emit: tables
       tuple path('.command.sh'), path('.command.log')
 
-    when: mcmicro.Flow.doirun('quantification', mcp.workflow)
-
     script:
     """
     shopt -s nullglob
@@ -49,7 +47,8 @@ workflow quantification {
       .map{ _id, mtd, msk, img -> 
         tuple("${mcmicro.Util.getImageID(img)}--${mtd}.ome.tif", img, msk) }
       .combine( markers )
-    mcquant(mcp, mcp.modules['quantification'], inputs)
+    mcquant(mcp, mcp.modules['quantification'],
+      mcmicro.Flow.gate('quantification', mcp.workflow, inputs))
     
     emit:
       mcquant.out.tables.flatten()

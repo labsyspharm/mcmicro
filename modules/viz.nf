@@ -2,7 +2,8 @@ process autominerva {
     container "${params.contPfx}${module.container}:${module.version}"
 
     // Output
-    publishDir "${params.in}/viz", mode: "${params.publish_dir_mode}", pattern: "$tag/**"
+    publishDir "${params.in}/viz", mode: "${params.publish_dir_mode}",
+      saveAs: { fn -> mcmicro.Flow.globMatch("${tag}/**", fn) ? fn : null }
 
     // Provenance
     publishDir "${mcmicro.Flow.QC(params.in, 'provenance')}", mode: 'copy', 
@@ -21,8 +22,6 @@ process autominerva {
     path('*/qc/**'), optional: true
     tuple path('.command.sh'), path('.command.log')
 
-  when: mcmicro.Flow.doirun('viz', wfp)
-
   script:
     """
     python /app/story.py --in $img --m $markers --out story.json
@@ -39,7 +38,7 @@ workflow viz {
   main:
     
     inputs = imgs.map{ f -> tuple(mcmicro.Util.getImageID(f), f) }.combine( markers )
-    autominerva(mcp.workflow, mcp.modules['viz'], inputs)
+    autominerva(mcp.workflow, mcp.modules['viz'], mcmicro.Flow.gate('viz', mcp.workflow, inputs))
 
   emit:
     autominerva.out.viz

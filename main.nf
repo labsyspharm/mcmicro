@@ -164,7 +164,7 @@ workflow {
         }.set{ sorted_staging }
     raw = raw.mix(sorted_staging)
 
-    illumination(wfp, mcp.modules['illumination'], raw)
+    illumination(wfp, mcp.modules['illumination'], mcmicro.Flow.gate('illumination', wfp, raw))
     registration(mcp, raw,
 		 illumination.out.ffp.mix( pre_ffp ),
 		 illumination.out.dfp.mix( pre_dfp ))

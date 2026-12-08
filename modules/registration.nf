@@ -17,8 +17,6 @@ process ashlar {
       path "{,*/}*.ome.tif", emit: img
       tuple path('.command.sh'), path('.command.log')
 
-    when: mcmicro.Flow.doirun('registration', mcp.workflow)
-    
     script:
       // Options
       def opts = mcmicro.Opts.moduleOpts(module, mcp)
@@ -59,7 +57,8 @@ workflow registration {
         t[4] == null ? [] : t[4]     // Ditto
       )}
 
-    ashlar(mcp, mcp.modules['registration'], inputs)
+    ashlar(mcp, mcp.modules['registration'],
+      mcmicro.Flow.gate('registration', mcp.workflow, inputs))
 
     emit:
       ashlar.out.img.flatten()

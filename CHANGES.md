@@ -1,4 +1,8 @@
 
+### 2026-12-07
+
+* An unrecognized `qc-files` value (after `inherit` is resolved to `publish_dir_mode`) now stops the pipeline at startup with `Unknown qc-files mode`. Valid values are `copy`, `move`, `link`, `symlink`, `rellink`, `copyNoFollow` and `inherit`.
+
 ### 2026-11-25
 
 * The minimum supported Nextflow version is now 25.04.7 (previously 22.04.3). The requirement applies to every script in the repository, including `exemplar.nf` and `roadie.nf`. To update Nextflow, run `nextflow self-update`.

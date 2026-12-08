@@ -110,3 +110,52 @@ static def doirun(step, wfp) {
             throw new Exception("Unknown step name ${step}")
     }
 }
+
+/**
+ * Gates a process input channel on whether a step should run.
+ * Passing an empty channel to a process keeps it from running and leaves
+ * its outputs empty, which replaces `when: doirun(...)` in the processes.
+ *
+ * @param step name of the step in the pipeline
+ * @param wfp workflow parameters
+ * @param ch the input channel of the process
+ */
+static def gate(step, wfp, ch) {
+    doirun(step, wfp) ? ch : nextflow.Channel.empty()
+}
+
+/**
+ * Publishing modes that qc-files can take after `inherit` is resolved.
+ * Processes that publish QC files have one publishDir per mode, because
+ * `mode:` cannot depend on process inputs (see qcSaveAs()).
+ */
+static List qcModes() {
+    ['copy', 'move', 'link', 'symlink', 'rellink', 'copyNoFollow']
+}
+
+/**
+ * saveAs logic for the per-mode QC publishDir directives: returns the
+ * (renamed) file name if qc-files is set to the directive's mode, and null
+ * (do not publish) otherwise.
+ *
+ * @param mode publishing mode of the publishDir directive
+ * @param wfp workflow parameters
+ * @param fn the name to publish the file under
+ */
+static def qcSaveAs(mode, wfp, fn) {
+    wfp['qc-files'] == mode ? fn : null
+}
+
+/**
+ * Tests a file name against a glob, with the same semantics as the
+ * `pattern:` option of publishDir. Used in saveAs closures in place of a
+ * `pattern:` that depends on process inputs.
+ *
+ * @param pattern glob pattern, e.g. '*.{tif,tiff}'
+ * @param fn file name relative to the task directory
+ */
+static boolean globMatch(pattern, fn) {
+    java.nio.file.FileSystems.getDefault()
+        .getPathMatcher("glob:" + pattern)
+        .matches(java.nio.file.Paths.get(fn.toString()))
+}

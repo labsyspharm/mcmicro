@@ -236,6 +236,14 @@ static def parseParams(gp, fns, fnw) {
     // publish_dir_mode.
     if(mcp.workflow['qc-files'] == 'inherit') mcp.workflow['qc-files'] = gp.publish_dir_mode
 
+    // QC files are published with one publishDir per mode (see Flow.qcSaveAs),
+    //   so an unknown mode would silently publish nothing
+    if(!Flow.qcModes().contains(mcp.workflow['qc-files'])) {
+        String msg = "Unknown qc-files mode " + mcp.workflow['qc-files'] +
+            "; valid values are " + (Flow.qcModes() + ['inherit']).join(', ')
+        throw new Exception(msg)
+    }
+
     mcp
 }
 

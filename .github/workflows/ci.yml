@@ -106,8 +106,6 @@ jobs:
             upload_artifact: true
     needs: setup
     runs-on: ubuntu-latest
-    # main.nf does not compile under the strict parser (v2) yet, see roadmaps/strict-parser.md
-    continue-on-error: ${{ matrix.runtime.parser == 'v2' }}
     env:
       NXF_VER: ${{ matrix.runtime.nextflow }}
       NXF_SYNTAX_PARSER: ${{ matrix.runtime.parser }}

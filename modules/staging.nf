@@ -18,8 +18,6 @@ process phenoimager2mc {
       tuple val(samplename), val(cycle), path("*.tif"), emit: img
       tuple path('.command.sh'), path('.command.log')
 
-    when: mcmicro.Flow.doirun('staging', mcp.workflow)
-    
     script:
       def formatMap = [
         marker: marker,
@@ -47,7 +45,8 @@ workflow staging {
       inputs = indir
         .combine(marker)
 
-      phenoimager2mc(mcp, mcp.modules['staging'], inputs)
+      phenoimager2mc(mcp, mcp.modules['staging'],
+        mcmicro.Flow.gate('staging', mcp.workflow, inputs))
 
     emit:
       phenoimager2mc.out.img

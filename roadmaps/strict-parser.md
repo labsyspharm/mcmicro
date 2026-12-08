@@ -124,6 +124,10 @@ These were tested directly against Nextflow 26.10.2 (both parsers) and 25.04.7.
    - What works on all three runtimes, with identical results:
      `publishDir path: { <expr with inputs> }, ...`, and a `saveAs` closure
      that returns `null` to skip a file.
+   - The path closure is evaluated even when `saveAs` returns `null` for
+     every file, so it must never return an empty path (`Path string cannot
+     be empty` when the task finishes, on all three runtimes; found in
+     Phase 3).
    - What does **not** work: a closure for `mode:` fails on all three runtimes
      (`No signature of method: PublishDir.setMode()`). A closure for
      `enabled:`, or as the positional path argument (`publishDir { ... }`),
@@ -558,7 +562,7 @@ the `when:` errors that Phase 3 removes.
 | N-noin, N-deprecated | the moved `--in` and `illumination_profiles/` checks must still fail with the same message |
 | N-version | `manifest.nextflowVersion` replaces the version check. The minimum changes, so there is no baseline to compare against: check that a release below 25.04.7 is refused for all three scripts, and that 25.04.7 itself is accepted (covered by every other case). |
 
-### Phase 3 — Replace `when:` with workflow-level gating
+### Phase 3 — Replace `when:` with workflow-level gating [Done]
 
 Required (finding 2). Every gated process has at least one channel input, so
 the equivalent behavior is to pass an empty channel when the step should not
@@ -611,29 +615,35 @@ includes the process. This is the complete list (lines as of `392d9fe`):
 | `autominerva` | `modules/viz.nf:5` | `tag` in `pattern:` | `saveAs` glob filter |
 | `runTask` | `roadie.nf:49` | `specs` in the path, `mode:` and `enabled:` | see below |
 
-- [ ] **Path:** use the `path:` named argument with a closure. Do not use a
+- [x] **Path:** use the `path:` named argument with a closure. Do not use a
       closure as the positional argument: it publishes nothing.
-- [ ] **QC `mode:`** (`mcp.workflow['qc-files']`, which is one of `copy`,
+- [x] **QC `mode:`** (`mcp.workflow['qc-files']`, which is one of `copy`,
       `move`, `link` and `symlink` once `inherit` has been resolved in
       `Opts.parseParams`): one `publishDir` per mode, each with a `saveAs` that
       returns `null` unless `mcp.workflow['qc-files']` is that mode, and keeps
       the existing rename otherwise. This applies to `worker`, `s3seg` and
       `coreograph`. A small helper in `lib/mcmicro/Flow.groovy` for the
-      `saveAs` logic would keep the four copies short.
-- [ ] **Dynamic `pattern:`:** drop `pattern:` and filter in `saveAs` with
+      `saveAs` logic would keep the four copies short. (Done with
+      `Flow.qcSaveAs`. Because `inherit` resolves to `publish_dir_mode`, the
+      two other Nextflow modes, `rellink` and `copyNoFollow`, got a directive
+      too, and `Opts.parseParams` now rejects any other value, which would
+      otherwise publish nothing.)
+- [x] **Dynamic `pattern:`:** drop `pattern:` and filter in `saveAs` with
       `java.nio.file.FileSystems.getDefault().getPathMatcher("glob:" + ...)`
       on the relative file name. Check against the `manifest.tsv` captures that
       exactly the same files are published (the `outfmt` values include brace
       globs such as `*.{tif,tiff}` and `*.{csv,h5ad}`).
-- [ ] **`runTask`:** there are only two callers. The roadie CLI passes
+- [x] **`runTask`:** there are only two callers. The roadie CLI passes
       `pub = true`, `pubMode = 'move'`, and `segmentation.nf` passes
       `pub = false`, `pubDir = ''`, `pubMode = ''`. Under the legacy parser,
       `enabled: "false"` disables publishing (checked), so the recyze output
       is not published today. Use
       `publishDir path: { specs.pubDir }, mode: 'move', saveAs: { fn -> specs.pub ? fn : null }`,
       and either drop the now unused `pubMode` argument from the `roadie`
-      workflow or reject any value other than `'move'`.
-- [ ] Note the rule in the module template (`modules/template.nf`): never
+      workflow or reject any value other than `'move'`. (Done: `pubMode` was
+      dropped. The path is `{ specs.pub ? specs.pubDir : '.' }`, because
+      `segmentation.nf` passes `pubDir = ''`; see finding 6.)
+- [x] Note the rule in the module template (`modules/template.nf`): never
       refer to process inputs in `publishDir` outside a closure.
 
 **`workflow.onComplete`** needs no change under the strict parser
@@ -895,3 +905,34 @@ constraints*). Each needs a separate fix.
     finding 7.
   - Pre-existing problem found while checking R-cli: `roadie.nf --list-tasks`
     does not list tasks. Out of scope; see *Future work*.
+- **Phase 3:** all items done. `when:` is gone from every process; gating is
+  done at the call sites with `mcmicro.Flow.gate()` (pipeline steps) or a plain
+  condition (`backsub`, `snr`, `showHelp`). The `worker` process lost its
+  unused `step` input. Strict lint of the main pipeline: no errors; the only
+  warning is `roadie.nf` `params.out` (Phase 5). The strict `ex001` CI runs are
+  now required (no `continue-on-error`); the `lint` job stays informational
+  until Phase 5.
+  Candidates 25.04.7 (legacy), 26.10.2 (legacy) and, for the first time,
+  26.10.2 (strict) match the baseline on E1-default, AF-backsub, AF-bs-pre,
+  E1-steps, E1-illum, E1-seg-multi, E1-recyze, E1-downstream, E1-viz,
+  E2-dearray, T-priority-P1q, R-cli and N-noreg: identical exit codes,
+  `tasks.txt`, `commands/`, published file lists, QC file types, and error
+  messages. Checksum differences are confined to the same nondeterministic
+  outputs as in Phases 1–2 (identical counts per case). Under the strict
+  parser, `params.yml` is equal to the baseline once values are compared as
+  strings (finding 4, fixed in Phase 4), and `qc/params.yml` /
+  `qc/metadata.yml` are written in every run (finding 7).
+  - The first candidate runs failed E1-recyze on both legacy runtimes:
+    `segmentation.nf` calls `runTask` with `pubDir = ''`, and the new path
+    closure is evaluated even though `saveAs` skips every file (finding 6).
+    Fixed before the results above; R-cli was rerun too.
+  - T-priority-P1q (new): P1 with `--stop-at quantification --segmentation
+    ilastik`. The project's `params.yml` sets `tma: true`, so it also covers
+    `coreograph`. All QC files from `worker`, `s3seg` and `coreograph` are
+    published as symlinks, as in the baseline. Captures now include
+    `qc-types.txt` (`find qc -printf '%y %p'`), because `manifest.tsv` lists
+    regular files only.
+  - R-cli now also runs `--do recyze` on the E1 registration seed; the output
+    is moved to `--out` on every runtime. 25.04.7 prints a different console
+    banner and no `[ERROR]` prefix, so its R-cli and N-noreg console captures
+    differ in format only.

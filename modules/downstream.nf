@@ -16,7 +16,7 @@ workflow downstream {
         .combine(input)
         .map{ mod, _2, _3 ->
         tuple( '', mod, _2, _3, "${params.in}/downstream/${mod.name}", '') }
-    worker( mcp, inp, '*.{csv,h5ad}', 'downstream' )
+    worker( mcp, mcmicro.Flow.gate('downstream', mcp.workflow, inp), '*.{csv,h5ad}' )
 
   emit:
     worker.out.res

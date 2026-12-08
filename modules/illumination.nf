@@ -9,7 +9,7 @@ process illumination {
     container "${params.contPfx}${module.container}:${module.version}"
 
     // Output profiles
-    publishDir "${params.in}/illumination/${sname}", mode: "${params.publish_dir_mode}",
+    publishDir path: { "${params.in}/illumination/${sname}" }, mode: "${params.publish_dir_mode}",
       pattern: '*.tif'
 
     // Provenance
@@ -26,8 +26,6 @@ process illumination {
       tuple val(sname), path('*-ffp.tif'), emit: ffp
       tuple path('.command.sh'), path('.command.log')
 
-    when: mcmicro.Flow.doirun('illumination', wfp)
-    
     script:
     def relP = java.nio.file.Paths.get(relPath)
     def fn = escapeForImagej(relP)

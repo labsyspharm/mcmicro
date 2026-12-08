@@ -35,7 +35,6 @@ process showHelp {
 
     input: path(code)
     output: stdout
-    when: params.containsKey('help')
 
     script:
     """
@@ -46,7 +45,12 @@ process showHelp {
 
 process runTask {
     container "${params.contPfx}${params.roadie}"
-    publishDir "${specs.pubDir}", mode: "${specs.pubMode}", enabled: "${specs.pub}"
+    // publishDir may refer to process inputs only inside closures.
+    //   saveAs returning null skips publication when specs.pub is false.
+    //   The path is resolved even then and must not be empty (callers that don't
+    //   publish pass pubDir = ''), so '.' stands in; nothing is written there.
+    publishDir path: { specs.pub ? specs.pubDir : '.' }, mode: 'move',
+      saveAs: { fn -> specs.pub ? fn : null }
 
     input:
     each path(code)
@@ -69,9 +73,8 @@ workflow roadie {
     input
     opts
 
-    pub       // Whether to publish results
+    pub       // Whether to publish results (published results are moved)
     pubDir    // Where to publish results to
-    pubMode   // What type of publishing (copy, move, symlink)
 
   main:
     // Parse task specs
@@ -81,7 +84,6 @@ workflow roadie {
     // Pad specs with the publication strategy
     specs.pub     = pub
     specs.pubDir  = pubDir
-    specs.pubMode = pubMode  
 
     // Identify and execute the script
     code = channel.fromPath("$projectDir/roadie/scripts/${task}.py")
@@ -125,7 +127,8 @@ workflow {
     code = channel.fromPath("$projectDir/roadie/scripts/${task}.py")
 
     // Display task help, if requested
-    showHelp(code).view()
+    //   (an empty input channel keeps the process from running)
+    showHelp(params.containsKey('help') ? code : channel.empty()).view()
 
     // Verify the presence of input parameters
     if(params.containsKey('do')) {
@@ -148,6 +151,6 @@ workflow {
 
       // Identify the input file and execute the task
       inp = channel.fromPath(params.in)
-      roadie(task, inp, opts, true, outd, 'move')
+      roadie(task, inp, opts, true, outd)
     }
 }

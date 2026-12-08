@@ -38,10 +38,6 @@ process backsub {
     // Provenance files
     tuple path('.command.sh'), path('.command.log')
 
-  // Specifies whether to run the process
-  // Here, we simply take the flag from the workflow parameters
-  when: mcp.workflow["background"]
-
   script:
     // String replacement Map for the syntax of ${variable_name} in
     //   module.cmd
@@ -73,7 +69,10 @@ workflow background {
     inputs = imgs
       .map{ f -> tuple(mcmicro.Util.getImageID(f), f) }
       .combine(marker)
-    backsub(mcp, mcp.modules['background'], inputs)
+    // Run only if background subtraction is requested
+    //   (an empty input channel keeps the process from running)
+    backsub(mcp, mcp.modules['background'],
+      mcp.workflow["background"] ? inputs : channel.empty())
     
   // Return the outputs produced by the tool
   emit:
