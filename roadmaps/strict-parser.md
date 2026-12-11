@@ -883,8 +883,8 @@ constraints*). Each needs a separate fix.
   `roadie.nf` now checks `listTasks`, and R-cli checks for the task list
   explicitly (see *Testing*).
 
-- **Under the strict parser, `-profile O2LSP,GPU` loses the O2LSP GPU
-  settings.** The legacy config parser applies profiles in the order they are
+- **Documented: under the strict parser, `-profile O2LSP,GPU` loses the O2LSP
+  GPU settings.** The legacy config parser applies profiles in the order they are
   defined in `nextflow.config`, so `O2LSP` (defined after `GPU`) always wins.
   The strict config parser applies them in command-line order, so with
   `-profile O2LSP,GPU` the `GPU` profile overrides `segmentation:worker` with
@@ -895,6 +895,16 @@ constraints*). Each needs a separate fix.
   parser, not from the migration's changes. Fix options: document
   `GPU,O2LSP`, or stop setting `segmentation:worker` in `GPU` when `O2LSP`
   already does (`O2LSP` already sets the GPU `singularity.runOptions`).
+  The combination comes from this roadmap's Phase 5 check (see *Testing*),
+  modelled on the 2022 `O2,GPU` advice in `CHANGES.md`. No documentation, CI
+  workflow or script uses it: `O2LSP` was written to stand alone (`GPU` adds
+  nothing to it on O2: identical `singularity.runOptions`, unused
+  `docker.runOptions`, and `lsp.config` sets its own `segmentation:worker`
+  queue and options). It is not a user-facing regression, so there is no
+  `CHANGES.md` entry. Resolved with the first option: a comment on the `O2LSP`
+  profile in `nextflow.config` says to use `-profile O2LSP` alone, or
+  `GPU,O2LSP` if the two must be combined, for users who carry over the
+  `O2,GPU` habit. The config itself is unchanged.
 
 ## Progress
 
