@@ -36,6 +36,10 @@ jobs:
       NXF_VER: 26.10.2
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
       - name: Install Nextflow
         run: curl -fsSL get.nextflow.io | bash
       - name: Lint
@@ -49,6 +53,10 @@ jobs:
       NXF_SYNTAX_PARSER: v2
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
       - name: Install Nextflow
         run: curl -fsSL get.nextflow.io | bash
 
@@ -110,6 +118,10 @@ jobs:
       NXF_SYNTAX_PARSER: ${{ matrix.runtime.parser }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
       - name: Install Nextflow
         run: curl -fsSL get.nextflow.io | bash
       - name: Restore exemplar-001 cache
@@ -150,6 +162,10 @@ jobs:
       NXF_SYNTAX_PARSER: v1
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
       - name: Install Nextflow
         run: curl -fsSL get.nextflow.io | bash
       - name: Restore exemplar-001 cache
@@ -181,6 +197,10 @@ jobs:
       NXF_SYNTAX_PARSER: v1
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
       - name: Install Nextflow
         run: curl -fsSL get.nextflow.io | bash
       - name: Restore exemplar-002 cache
@@ -206,6 +226,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install singularity
         uses: singularityhub/install-singularity@main
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
       - name: Install Nextflow
         run: curl -fsSL get.nextflow.io | bash
       - name: Restore exemplar-001 cache
