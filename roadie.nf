@@ -102,7 +102,7 @@ workflow {
     if((params.containsKey('help') && (params.help instanceof Boolean)) ||
      (!params.containsKey('help') && 
       !params.containsKey('do') && 
-      !params.containsKey('list-tasks')
+      !params.containsKey('listTasks')
      )) {
       roadieHelp()
       exit 0
@@ -112,7 +112,7 @@ workflow {
     tasks = new org.yaml.snakeyaml.Yaml().load(file("$projectDir/roadie/tasks.yml"))
 
     // List available tasks
-    if(params.containsKey('list-tasks')) {
+    if(params.containsKey('listTasks')) {
       println "Available tasks:"
       tasks.each{ key, val -> 
         println "  " + key.padRight(12, ' ') + "- " + val.description

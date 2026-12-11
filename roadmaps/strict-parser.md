@@ -308,7 +308,7 @@ before any task runs, don't need it. E1-recyze is the exception: it uses
 | **AF-backsub** | AF | `--in P --background --segmentation ilastik` (the `ci.yml` `--background` run, plus the flag) | `background.nf` (backsub, `GStringTemplateEngine` command), the background branches of `img` and `chMrk` in `main.nf`, and `markers_bs.csv` reaching quantification |
 | **AF-rollingball** | AF | `--in P --background --background-method imagej-rolling-ball --stop-at background` (the `ci.yml` rolling-ball run, stopped after background) | the second background module, and module selection by `--background-method` in `Opts.parseParams` |
 | **AF-bs-pre** | AF + seed `registration/`, `background/` | `--in P --background --start-at segmentation --segmentation ilastik` | precomputed `pre_bsub` / `pre_bsubm` |
-| **R-cli** | none | `nextflow run roadie.nf --list-tasks`, then `nextflow run roadie.nf --help recyze` | roadie CLI workflow, `showHelp` |
+| **R-cli** | none | `nextflow run roadie.nf --list-tasks` (the output must contain `Available tasks:` and every task in `roadie/tasks.yml`; do not rely on the baseline, which printed the general help), then `nextflow run roadie.nf --help recyze` | roadie CLI workflow, `showHelp` |
 | **N-noin** | none | `nextflow run main.nf` (no `--in`) | must fail with `Please specify the project directory with --in` and run no tasks |
 | **N-deprecated** | E1 + empty `illumination_profiles/x` | `--in P` | must fail with `illumination_profiles/ is deprecated` |
 | **N-noreg** | E1, without `registration/` | `--in P --start-at segmentation --segmentation ilastik` | must fail with `No pre-stitched image in P/registration` and run no tasks (added in Phase 2) |
@@ -874,13 +874,14 @@ data is needed; the `roadie.nf` checks reuse the E1 registration seed.
 Problems found during the migration that are out of its scope (see *Goal and
 constraints*). Each needs a separate fix.
 
-- **`roadie.nf --list-tasks` prints the general help instead of the task
-  list.** This happens on every runtime, including the pre-migration baseline.
-  Nextflow stores `--list-tasks` only as `listTasks` (checked on 26.10.2 under
-  both parsers and on 25.04.7), so `params.containsKey('list-tasks')`
-  (`roadie.nf:102`, `roadie.nf:112`) is always false. Phase 1's R-cli case
+- **Fixed: `roadie.nf --list-tasks` printed the general help instead of the
+  task list.** This happened on every runtime, including the pre-migration
+  baseline. Nextflow stores `--list-tasks` only as `listTasks` (checked on
+  26.10.2 under both parsers and on 25.04.7), so
+  `params.containsKey('list-tasks')` was always false. Phase 1's R-cli case
   matched only because the baseline and the candidates printed the same help.
-  Once this is fixed, R-cli should check for the task list explicitly.
+  `roadie.nf` now checks `listTasks`, and R-cli checks for the task list
+  explicitly (see *Testing*).
 
 - **Under the strict parser, `-profile O2LSP,GPU` loses the O2LSP GPU
   settings.** The legacy config parser applies profiles in the order they are
