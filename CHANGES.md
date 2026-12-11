@@ -1,4 +1,8 @@
 
+### 2026-12-11
+
+* MCMICRO now supports Nextflow's strict syntax parser, the default in Nextflow 25.10 and later. The `NXF_SYNTAX_PARSER=v1` workaround is no longer needed. The legacy parser remains supported until Nextflow removes it, and the minimum supported Nextflow version is still 25.04.7.
+
 ### 2026-12-07
 
 * Workflow parameters now have types, declared in `config/schema.yml` (`string`, `boolean` or `auto`); see the [workflow parameter documentation](docs/parameters/workflow.md#parameter-types). Command-line values are converted to these types, so they behave the same under Nextflow's legacy and strict syntax parsers (`--tma false` no longer turns into the text `"false"` under the strict parser, which enabled the step).

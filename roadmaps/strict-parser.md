@@ -819,25 +819,25 @@ data is needed; the `roadie.nf` checks reuse the E1 registration seed.
 | `setup/O2ext.nf` | lint only; it writes into `$HOME` and needs `/n/groups` |
 | `roadie.nf` `params.out` | R-cli (its `--do recyze` run passes `--out`), plus R-outdefault: the same `--do recyze` without `--out` must write the output into the launch directory |
 
-### Phase 6 — Verification and release
+### Phase 6 — Verification and release [Done, except the full exemplar-002 run]
 
-- [ ] `nextflow lint .` is clean.
-- [ ] End-to-end check: the baseline is the code at commit `07ccae6` (before
+- [x] `nextflow lint .` is clean.
+- [x] End-to-end check: the baseline is the code at commit `07ccae6` (before
       Phase 1) under the legacy parser, and the candidates are the fully
       migrated code on all three candidate runtimes. Run every case in the
       catalog.
-- [ ] The full exemplar-002 run in `ci.yml`
+- [ ] ~~The full exemplar-002 run in `ci.yml`
       (`--tma --start-at registration --stop-at segmentation --segmentation mesmer`)
       on `~/exemplar-002`. This is the only time registration of exemplar-002
-      is rerun instead of seeded.
-- [ ] Repeat the remaining partial runs from `ci.yml` (each `--downstream`
+      is rerun instead of seeded.~~ **Excluded** by decision 7.
+- [x] Repeat the remaining partial runs from `ci.yml` (each `--downstream`
       method) on `~/exemplar-001`, with `--segmentation ilastik` added (see
       *Test case catalog*).
-- [ ] Compare `qc/params.yml` between the pre-migration baseline and the
+- [x] Compare `qc/params.yml` between the pre-migration baseline and the
       strict-parser candidate. It must be identical (finding 4).
-- [ ] T-priority on all three candidate runtimes matches the expected table
+- [x] T-priority on all three candidate runtimes matches the expected table
       exactly, values and types.
-- [ ] Update `CHANGES.md` and remove the `NXF_SYNTAX_PARSER=v1` workaround from
+- [x] Update `CHANGES.md` and remove the `NXF_SYNTAX_PARSER=v1` workaround from
       the docs.
 
 ## Decisions
@@ -864,6 +864,10 @@ data is needed; the `roadie.nf` checks reuse the E1 registration seed.
    pipeline already failed with it before the migration, which shows it was
    unused. A Sage profile, if still needed, should be a new, up-to-date
    contribution.
+7. **The full exemplar-002 run (E2-full) is excluded from Phase 6.**
+   Registration of exemplar-002 stays covered only by the stored seed
+   (`seeds/e2-registration/`); E2-dearray and T-precedence exercise the TMA
+   path from there.
 
 ## Future work
 
@@ -1028,3 +1032,27 @@ constraints*). Each needs a separate fix.
     codes, help output and the published `project_crop.ome.tif` (in `--out`,
     and in the launch directory without `--out`). 25.04.7 differs in console
     format only, as in Phase 3.
+- **Phase 6:** all items done except the full exemplar-002 run (decision 7).
+  `nextflow lint .` (26.10.2): 24 files, no errors. Baseline `07ccae6`
+  (26.10.2 legacy) and the HEAD of Phase 5 (`f5e2ba3`) on 25.04.7 (legacy),
+  26.10.2 (legacy) and 26.10.2 (strict), 35 cases each: every catalog case
+  plus E1-ds-naivestates, E1-ds-fastpg, E1-ds-scanpy and E1-ds-flowsom (the
+  remaining `ci.yml` `--downstream` runs), AF-rollingball-opts,
+  T-priority-P1q and R-outdefault. All candidates match the baseline:
+  identical exit codes, `tasks.txt`, `commands/`, published file lists,
+  `params.yml` (31 of 31 identical under the strict parser, with no
+  exception), `metadata.yml`, QC file types and error messages. T-priority
+  P0–P5 matches the table (values and types) on the baseline and all three
+  candidates. N-version: 22.10.8 through 25.04.6 refuse all three scripts;
+  25.04.7 and 26.10.2 accept them.
+  - Expected differences: T-badbool (the baseline accepts `--tma yes`; every
+    candidate stops with `Parameter tma expects true or false`), and the
+    25.04.7 console format in R-cli.
+  - Checksum differences are confined to nondeterministic outputs: TIFFs,
+    plot PDFs, viz JPGs and, newly covered, the clustering results of the
+    downstream methods (fastpg and flowsom CSVs, scimap `.h5ad` and
+    `.h5ad.csv`). A second baseline run of E1-downstream, E1-ds-fastpg and
+    E1-ds-flowsom differs from the first in exactly the same files, with
+    identical `commands/`. naivestates and scanpy are deterministic.
+  - Harness: containers write some files in the work directory as root, so
+    deleting work directories after each run leaves those files behind.
