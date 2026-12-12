@@ -1,7 +1,5 @@
 nextflow.enable.dsl=2
 
-import org.yaml.snakeyaml.Yaml
-
 def roadieHelp() {
   println """
   Roadie: miscellaneous MCMICRO-related tasks
@@ -35,10 +33,10 @@ process showHelp {
     executor 'local'
     container "${params.contPfx}${params.roadie}"
 
-    when: params.containsKey('help')
     input: path(code)
     output: stdout
 
+    script:
     """
     echo ''
     python $code --help
@@ -47,11 +45,22 @@ process showHelp {
 
 process runTask {
     container "${params.contPfx}${params.roadie}"
-    publishDir "${specs.pubDir}", mode: "${specs.pubMode}", enabled: "${specs.pub}"
+    // publishDir may refer to process inputs only inside closures.
+    //   saveAs returning null skips publication when specs.pub is false.
+    //   The path is resolved even then and must not be empty (callers that don't
+    //   publish pass pubDir = ''), so '.' stands in; nothing is written there.
+    publishDir path: { specs.pub ? specs.pubDir : '.' }, mode: 'move',
+      saveAs: { fn -> specs.pub ? fn : null }
 
-    input: each path(code); path(input); val(opts); val(specs)
+    input:
+    each path(code)
+    path(input)
+    val(opts)
+    val(specs)
+
     output: path("${specs.output}")
     
+    script:
     """
     python $code --in $input $opts
     """
@@ -64,22 +73,20 @@ workflow roadie {
     input
     opts
 
-    pub       // Whether to publish results
+    pub       // Whether to publish results (published results are moved)
     pubDir    // Where to publish results to
-    pubMode   // What type of publishing (copy, move, symlink)
 
   main:
     // Parse task specs
-    tasks = new Yaml().load(file("$projectDir/roadie/tasks.yml"))
-    specs = tasks.containsKey(task) ? tasks[task] : (error "Unknown task.")
+    tasks = new org.yaml.snakeyaml.Yaml().load(file("$projectDir/roadie/tasks.yml"))
+    specs = tasks.containsKey(task) ? tasks[task] : error("Unknown task.")
 
     // Pad specs with the publication strategy
     specs.pub     = pub
     specs.pubDir  = pubDir
-    specs.pubMode = pubMode  
 
     // Identify and execute the script
-    code = Channel.fromPath("$projectDir/roadie/scripts/${task}.py")
+    code = channel.fromPath("$projectDir/roadie/scripts/${task}.py")
     runTask(code, input, opts, specs)
 
   emit:
@@ -87,24 +94,25 @@ workflow roadie {
 }
 
 // Command-line interface
-workflow {
-    // By default, write all output to the current directory
-    params.out = '.'
 
+// By default, write all output to the current directory
+params.out = '.'
+
+workflow {
     if((params.containsKey('help') && (params.help instanceof Boolean)) ||
      (!params.containsKey('help') && 
       !params.containsKey('do') && 
-      !params.containsKey('list-tasks')
+      !params.containsKey('listTasks')
      )) {
       roadieHelp()
       exit 0
     }
 
     // Parse task specs
-    tasks = new Yaml().load(file("$projectDir/roadie/tasks.yml"))
+    tasks = new org.yaml.snakeyaml.Yaml().load(file("$projectDir/roadie/tasks.yml"))
 
     // List available tasks
-    if(params.containsKey('list-tasks')) {
+    if(params.containsKey('listTasks')) {
       println "Available tasks:"
       tasks.each{ key, val -> 
         println "  " + key.padRight(12, ' ') + "- " + val.description
@@ -114,13 +122,14 @@ workflow {
 
     // Retrieve the appropriate specs
     task = params.containsKey('do') ? params.do : params.help
-    specs = tasks.containsKey(task) ? tasks[task] : (error "Unknown task.")
+    specs = tasks.containsKey(task) ? tasks[task] : error("Unknown task.")
 
     // Identify the script
-    code = Channel.fromPath("$projectDir/roadie/scripts/${task}.py")
+    code = channel.fromPath("$projectDir/roadie/scripts/${task}.py")
 
     // Display task help, if requested
-    showHelp(code).view()
+    //   (an empty input channel keeps the process from running)
+    showHelp(params.containsKey('help') ? code : channel.empty()).view()
 
     // Verify the presence of input parameters
     if(params.containsKey('do')) {
@@ -142,7 +151,7 @@ workflow {
       opts = opts + ' ' + ((outf == '') ? outf : "--out " + outf)
 
       // Identify the input file and execute the task
-      inp = Channel.fromPath(params.in)
-      roadie(task, inp, opts, true, outd, 'move')
+      inp = channel.fromPath(params.in)
+      roadie(task, inp, opts, true, outd)
     }
 }

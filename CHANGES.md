@@ -1,4 +1,21 @@
 
+### 2026-12-11
+
+* MCMICRO now supports Nextflow's strict syntax parser, the default in Nextflow 25.10 and later. The `NXF_SYNTAX_PARSER=v1` workaround is no longer needed. The legacy parser remains supported until Nextflow removes it, and the minimum supported Nextflow version is still 25.04.7.
+
+### 2026-12-07
+
+* Workflow parameters now have types, declared in `config/schema.yml` (`string`, `boolean` or `auto`); see the [workflow parameter documentation](docs/parameters/workflow.md#parameter-types). Command-line values are converted to these types, so they behave the same under Nextflow's legacy and strict syntax parsers (`--tma false` no longer turns into the text `"false"` under the strict parser, which enabled the step).
+* A `boolean` workflow parameter (e.g., `tma`, `viz`, `background`) now accepts only `true` or `false`. Any other value, such as `--tma yes` or `--tma 1`, stops the pipeline at startup with `Parameter tma expects true or false`. Previously, such values were accepted and treated as `true` (or `false` for `0`).
+
+* An unrecognized `qc-files` value (after `inherit` is resolved to `publish_dir_mode`) now stops the pipeline at startup with `Unknown qc-files mode`. Valid values are `copy`, `move`, `link`, `symlink`, `rellink`, `copyNoFollow` and `inherit`.
+
+* Removed the unused Sage Bionetworks configuration, `config/nf/sage.config`. It did not work with the current pipeline: `-c config/nf/sage.config` stopped at startup with `Unrecognized parameter config_profile_description`. An up-to-date Sage profile is welcome as a new contribution.
+
+### 2026-11-25
+
+* The minimum supported Nextflow version is now 25.04.7 (previously 22.04.3). The requirement applies to every script in the repository, including `exemplar.nf` and `roadie.nf`. To update Nextflow, run `nextflow self-update`.
+
 ### 2024-08-26
 
 * Add staging step before illumination - `start-at: staging`

@@ -4,6 +4,9 @@ A template for adding new modules to MCMICRO
 Step 1: Add module specs to config/defaults.yml
 
   a: Add a flag specifying whether the module should be run to workflow:
+     Every new workflow parameter also needs a type (string, boolean or
+     auto) under workflow: in config/schema.yml, e.g. report: boolean.
+     Without it, the parameter is rejected as unrecognized.
   b: Add default module options to options:
   c: Add module name and container specs to modules:
 
@@ -28,9 +31,9 @@ Step 3: Run the module from the main workflow in main.nf
   a: add an include statement to import the relevant workflow. For example:
 
     ...
-    include {downstream}     from "$projectDir/modules/downstream"
-    include {viz}            from "$projectDir/modules/viz"
-    include {report}         from "$projectDir/modules/report"   // <- importing the new module
+    include {downstream}     from './modules/downstream'
+    include {viz}            from './modules/viz'
+    include {report}         from './modules/report'   // <- importing the new module
   
   b: add a statement calling the module near the bottom of the main workflow:
 
@@ -45,8 +48,16 @@ Step 3: Run the module from the main workflow in main.nf
 
 */
 
-// Import utility functions from lib/mcmicro/*.groovy
-import mcmicro.*
+// Utility functions from lib/mcmicro/*.groovy are used through their fully
+// qualified names, e.g. mcmicro.Util.getImageID() (no import is needed)
+
+// Rules for processes (required by the Nextflow strict syntax parser):
+//   - Do not use when: to decide whether a process runs. Instead, pass an
+//     empty channel to the process from the workflow (see workflow report below,
+//     and mcmicro.Flow.gate() for pipeline steps).
+//   - Never refer to process inputs in publishDir outside a closure:
+//     use path: { ... } for the directory and filter files in saveAs
+//     (return null to skip a file); mode: and pattern: must not use inputs.
 
 // Process name will appear in the the nextflow execution log
 // While not strictly required, it's a good idea to make the 
@@ -67,7 +78,7 @@ process snr {
     // Stores .command.sh and .command.log from the work directory
     //   to the project provenance
     // No change to this line is required
-    publishDir "${Flow.QC(params.in, 'provenance')}", mode: 'copy', 
+    publishDir "${mcmicro.Flow.QC(params.in, 'provenance')}", mode: 'copy', 
       pattern: '.command.{sh,log}',
       saveAs: {fn -> fn.replace('.command', "${module.name}-${task.index}")}
     
@@ -90,16 +101,12 @@ process snr {
     // Provenance files -- no change is needed here
     tuple path('.command.sh'), path('.command.log')
 
-    // Specifies whether to run the process
-    // Here, we simply take the flag from the workflow parameters
-    // TODO: change snr to match the true/false workflow parameter in defaults.yml
-  when: mcp.workflow["report"]
-
     // The command to be executed inside the tool container
     // The command must write all outputs to the current working directory (.)
-    // Opts.moduleOpts() will identify and return the appropriate module options
+    // mcmicro.Opts.moduleOpts() will identify and return the appropriate module options
+  script:
     """    
-    python /app/mytool.py --image $img --features $sft ${Opts.moduleOpts(module, mcp)}
+    python /app/mytool.py --image $img --features $sft ${mcmicro.Opts.moduleOpts(module, mcp)}
     """
 }
 
@@ -117,12 +124,18 @@ workflow report {
   main:
     
     // Match images against feature tables
-    id_imgs = imgs.map{ it -> tuple(Util.getImageID(it), it) }
-    id_sfts = sfts.map{ it -> tuple(Util.getFileID(it, '--'), it) }
+    id_imgs = imgs.map{ f -> tuple(mcmicro.Util.getImageID(f), f) }
+    id_sfts = sfts.map{ f -> tuple(mcmicro.Util.getFileID(f, '--'), f) }
 
     // Apply the process to each (image, sft) pair
-    id_imgs.combine(id_sfts, by:0)
-        .map{ tag, img, sft -> tuple(img, sft) } | snr
+    inputs = id_imgs.combine(id_sfts, by:0)
+        .map{ _tag, img, sft -> tuple(img, sft) }
+
+    // Specifies whether to run the process: an empty input channel keeps it
+    //   from running. Here, we simply take the flag from the workflow parameters
+    // TODO: change report to match the true/false workflow parameter in defaults.yml
+    snr(mcp, mcp.modules['report'],
+        mcp.workflow["report"] ? inputs : channel.empty())
 
     // Return the outputs produced by the tool
   emit:

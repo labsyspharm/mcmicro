@@ -29,14 +29,17 @@ on:
 
 jobs:
 
-  # Reports strict parser errors; informational until the migration in roadmaps/strict-parser.md is done
+  # Fails on strict parser lint errors (see roadmaps/strict-parser.md)
   lint:
     runs-on: ubuntu-latest
-    continue-on-error: true
     env:
       NXF_VER: 26.10.2
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
       - name: Install Nextflow
         run: curl -fsSL get.nextflow.io | bash
       - name: Lint
@@ -50,6 +53,10 @@ jobs:
       NXF_SYNTAX_PARSER: v2
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
       - name: Install Nextflow
         run: curl -fsSL get.nextflow.io | bash
 
@@ -106,13 +113,15 @@ jobs:
             upload_artifact: true
     needs: setup
     runs-on: ubuntu-latest
-    # main.nf does not compile under the strict parser (v2) yet, see roadmaps/strict-parser.md
-    continue-on-error: ${{ matrix.runtime.parser == 'v2' }}
     env:
       NXF_VER: ${{ matrix.runtime.nextflow }}
       NXF_SYNTAX_PARSER: ${{ matrix.runtime.parser }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
       - name: Install Nextflow
         run: curl -fsSL get.nextflow.io | bash
       - name: Restore exemplar-001 cache
@@ -153,6 +162,10 @@ jobs:
       NXF_SYNTAX_PARSER: v1
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
       - name: Install Nextflow
         run: curl -fsSL get.nextflow.io | bash
       - name: Restore exemplar-001 cache
@@ -184,6 +197,10 @@ jobs:
       NXF_SYNTAX_PARSER: v1
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
       - name: Install Nextflow
         run: curl -fsSL get.nextflow.io | bash
       - name: Restore exemplar-002 cache
@@ -208,7 +225,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install singularity
-        uses: singularityhub/install-singularity@main
+        env:
+          SINGULARITY_VERSION: 4.6.0
+        run: |
+          deb=singularity-ce_${SINGULARITY_VERSION}-$(lsb_release -cs)_amd64.deb
+          wget -q https://github.com/sylabs/singularity/releases/download/v${SINGULARITY_VERSION}/$deb
+          sudo apt-get update
+          sudo apt-get install -y ./$deb
+          singularity --version
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
       - name: Install Nextflow
         run: curl -fsSL get.nextflow.io | bash
       - name: Restore exemplar-001 cache

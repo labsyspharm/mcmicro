@@ -1,12 +1,10 @@
-import mcmicro.*
-
 process ashlar {
     container "${params.contPfx}${module.container}:${module.version}"
     publishDir "${params.in}/registration", mode: "${params.publish_dir_mode}",
       pattern: '{,*/}*.tif'
     
     // Provenance
-    publishDir "${Flow.QC(params.in, 'provenance')}", mode: 'copy', 
+    publishDir "${mcmicro.Flow.QC(params.in, 'provenance')}", mode: 'copy', 
       pattern: '.command.{sh,log}',
       saveAs: {fn -> fn.replace('.command', "${module.name}-${task.index}")}
     
@@ -19,16 +17,14 @@ process ashlar {
       path "{,*/}*.ome.tif", emit: img
       tuple path('.command.sh'), path('.command.log')
 
-    when: Flow.doirun('registration', mcp.workflow)
-    
     script:
       // Options
-      def opts = Opts.moduleOpts(module, mcp)
+      def opts = mcmicro.Opts.moduleOpts(module, mcp)
         .replace('{samplename}', sampleName)
 
       // Images
       def imgs = opts.contains("filepattern|") || opts.contains("fileseries|") ? "" :
-        lrelPath.collect{ Util.escapeForShell(it) }.join(" ")
+        lrelPath.collect{ p -> mcmicro.Util.escapeForShell(p) }.join(" ")
 
       // Illumination profiles
       def ilp = "--ffp $lffp --dfp $ldfp"
@@ -55,13 +51,14 @@ workflow registration {
     dfpg = dfp.groupTuple(sort: srt)
 
     inputs = rawg.join(ffpg, remainder:true).join(dfpg, remainder:true)
-      .map{tuple(
-        it[0], it[1], it[2],
-        it[3] == null ? [] : it[3],    // Convert null to empty list
-        it[4] == null ? [] : it[4]     // Ditto
+      .map{ t -> tuple(
+        t[0], t[1], t[2],
+        t[3] == null ? [] : t[3],    // Convert null to empty list
+        t[4] == null ? [] : t[4]     // Ditto
       )}
 
-    ashlar(mcp, mcp.modules['registration'], inputs)
+    ashlar(mcp, mcp.modules['registration'],
+      mcmicro.Flow.gate('registration', mcp.workflow, inputs))
 
     emit:
       ashlar.out.img.flatten()

@@ -1,19 +1,26 @@
-import mcmicro.*
-
 process s3seg {
     container "${params.contPfx}${module.container}:${module.version}"
 
     // Output
-    publishDir "${pubDir}/$tag", mode: "${params.publish_dir_mode}",
+    publishDir path: { "${pubDir}/${tag}" }, mode: "${params.publish_dir_mode}",
       pattern: '{*/*.ome.tif,*.csv}', saveAs: {f -> file(f).name}
 
-    // QC
-    publishDir "${Flow.QC(params.in, '/s3seg/' + tag)}",
-      mode: "${mcp.workflow['qc-files']}",
-      pattern: '*/qc/**', saveAs: {f -> file(f).name}
+    // QC: one publishDir per mode, since mode: cannot depend on mcp (see mcmicro.Flow.qcSaveAs)
+    publishDir path: { mcmicro.Flow.QC(params.in, '/s3seg/' + tag) }, mode: 'copy',
+      pattern: '*/qc/**', saveAs: {f -> mcmicro.Flow.qcSaveAs('copy', mcp.workflow, file(f).name)}
+    publishDir path: { mcmicro.Flow.QC(params.in, '/s3seg/' + tag) }, mode: 'move',
+      pattern: '*/qc/**', saveAs: {f -> mcmicro.Flow.qcSaveAs('move', mcp.workflow, file(f).name)}
+    publishDir path: { mcmicro.Flow.QC(params.in, '/s3seg/' + tag) }, mode: 'link',
+      pattern: '*/qc/**', saveAs: {f -> mcmicro.Flow.qcSaveAs('link', mcp.workflow, file(f).name)}
+    publishDir path: { mcmicro.Flow.QC(params.in, '/s3seg/' + tag) }, mode: 'symlink',
+      pattern: '*/qc/**', saveAs: {f -> mcmicro.Flow.qcSaveAs('symlink', mcp.workflow, file(f).name)}
+    publishDir path: { mcmicro.Flow.QC(params.in, '/s3seg/' + tag) }, mode: 'rellink',
+      pattern: '*/qc/**', saveAs: {f -> mcmicro.Flow.qcSaveAs('rellink', mcp.workflow, file(f).name)}
+    publishDir path: { mcmicro.Flow.QC(params.in, '/s3seg/' + tag) }, mode: 'copyNoFollow',
+      pattern: '*/qc/**', saveAs: {f -> mcmicro.Flow.qcSaveAs('copyNoFollow', mcp.workflow, file(f).name)}
 
     // Provenance
-    publishDir "${Flow.QC(params.in, 'provenance')}", mode: 'copy',
+    publishDir "${mcmicro.Flow.QC(params.in, 'provenance')}", mode: 'copy',
       pattern: '.command.{sh,log}',
       saveAs: {fn -> fn.replace('.command', "${module.name}-${task.index}")}
     
@@ -32,8 +39,6 @@ process s3seg {
       path('*/qc/**'), optional: true
       tuple path('.command.sh'), path('.command.log')
 
-    when: Flow.doirun('watershed', mcp.workflow)
-    
     script:
     def crop = mcp.workflow['tma'] ?
     '--crop dearray --maskPath mask.tif' :
@@ -41,12 +46,12 @@ process s3seg {
     """
     python /app/S3segmenter.py $crop \
        --imagePath $core --stackProbPath $probs \
-       $bypass ${Opts.moduleOpts(module, mcp)} --outputPath .
+       $bypass ${mcmicro.Opts.moduleOpts(module, mcp)} --outputPath .
     """
 }
 
-include {worker} from "$projectDir/lib/worker"
-include {roadie} from "$projectDir/roadie"
+include {worker} from '../lib/worker'
+include {roadie} from '../roadie.nf'
 
 workflow segmentation {
   take:
@@ -57,7 +62,7 @@ workflow segmentation {
 
   main:
     // A channel iterating over the segmentation modules
-    moduleSeg = Channel.of( mcp.modules['segmentation'] ).flatten()
+    moduleSeg = channel.of( mcp.modules['segmentation'] ).flatten()
 
     // Define relevant paths
     pathPM  = "${params.in}/probability-maps"
@@ -75,15 +80,15 @@ workflow segmentation {
     // Account for 0-based indexing in recyze
     chan = mcp.workflow.containsKey('segmentation-channel') ?
       mcp.workflow['segmentation-channel'].toString()
-        .tokenize().collect{"${(it as int)-1}"}.join(' ') : '0'
+        .tokenize().collect{ c -> "${(c as int)-1}"}.join(' ') : '0'
 
     nuc_chan = mcp.workflow.containsKey('segmentation-nuclear-channel') ?
       mcp.workflow['segmentation-nuclear-channel'].toString()
-        .tokenize().collect{"${(it as int)-1}"}.join(' ') : '0'
+        .tokenize().collect{ c -> "${(c as int)-1}"}.join(' ') : '0'
 
     mem_chan = mcp.workflow.containsKey('segmentation-membrane-channel') ?
       mcp.workflow['segmentation-membrane-channel'].toString()
-        .tokenize().collect{"${(it as int)-1}"}.join(' ') : ''
+        .tokenize().collect{ c -> "${(c as int)-1}"}.join(' ') : ''
 
     recyzeOut = roadie('recyze', 
       recyzeIn.toCut,
@@ -91,11 +96,11 @@ workflow segmentation {
         mcp.workflow.containsKey('segmentation-nuclear-channel')  ? "--nuclear_channels $nuc_chan"  : "",
         mcp.workflow.containsKey('segmentation-membrane-channel') ? "--membrane_channels $mem_chan" : "",
         mcp.workflow['segmentation-max-projection']               ? "--max_projection"              : ""].join(" ").trim(), 
-      false, '', '' )
+      false, '' )
 
     // Determine IDs of images
-    id_cut   = recyzeOut.map{ f -> tuple(Util.getFileID(f, '_crop.ome'), f) }
-    id_uncut = recyzeIn.noCut.map{ f -> tuple(Util.getImageID(f), f) }
+    id_cut   = recyzeOut.map{ f -> tuple(mcmicro.Util.getFileID(f, '_crop.ome'), f) }
+    id_uncut = recyzeIn.noCut.map{ f -> tuple(mcmicro.Util.getImageID(f), f) }
     id_imgs = id_cut.mix(id_uncut)
 
     // Determine if there are any custom models for each module
@@ -112,12 +117,12 @@ workflow segmentation {
 
     // Run probability map generators and instance segmenters
     // All outputs will be published to probability-maps/
-    worker( mcp, inpPM, '*.{tif,tiff}', 'segmentation' )
+    worker( mcp, mcmicro.Flow.gate('segmentation', mcp.workflow, inpPM), '*.{tif,tiff}' )
 
     // Merge against precomputed probability maps
     //  and information about whether the module needs watershed
     allpmaps = prepmaps.map{ mtd, f ->
-        tuple(Util.getFileID(f, '-pmap'), mtd, f) }
+        tuple(mcmicro.Util.getFileID(f, '-pmap'), mtd, f) }
         .mix(worker.out.res)
         .combine( needWS, by:1 )   // changes order to (mtd, tag, f, ws)
     
@@ -133,7 +138,7 @@ workflow segmentation {
     // Whole-slide images have no TMA masks
     id_wsi = id_imgs.map{ id, _2 -> tuple(id, 'NO_MASK') }
         .filter{ !mcp.workflow['tma'] }
-    id_masks = tmamasks.map{ f -> tuple(Util.getFileID(f,'_mask'), f) }
+    id_masks = tmamasks.map{ f -> tuple(mcmicro.Util.getFileID(f,'_mask'), f) }
         .mix(id_wsi)
 
     // Combine everything based on IDs
@@ -142,7 +147,8 @@ workflow segmentation {
 	        tuple("${mtd}-${tag}", img, msk, pm, bypass) }
 
     // Apply s3seg to probability-maps only
-    s3seg( mcp, mcp.modules['watershed'], inputs, pathSeg )
+    s3seg( mcp, mcp.modules['watershed'],
+      mcmicro.Flow.gate('watershed', mcp.workflow, inputs), pathSeg )
 
     // Merge against instance segmentation outputs
     instSeg = allpmaps.filter{ _1, _2, _3, ws -> ws == 'no' }

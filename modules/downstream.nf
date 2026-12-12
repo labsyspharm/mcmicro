@@ -1,4 +1,4 @@
-include {worker} from "$projectDir/lib/worker"
+include {worker} from '../lib/worker'
 
 workflow downstream {
   take:
@@ -8,7 +8,7 @@ workflow downstream {
   main:
 
     // Determine if there are any custom models specified
-    inp = Channel.of( mcp.modules['downstream'] )
+    inp = channel.of( mcp.modules['downstream'] )
         .flatten()
         .map{ it -> String m = "${it.name}-model";
             tuple(it, mcp.workflow.containsKey(m) ?
@@ -16,7 +16,7 @@ workflow downstream {
         .combine(input)
         .map{ mod, _2, _3 ->
         tuple( '', mod, _2, _3, "${params.in}/downstream/${mod.name}", '') }
-    worker( mcp, inp, '*.{csv,h5ad}', 'downstream' )
+    worker( mcp, mcmicro.Flow.gate('downstream', mcp.workflow, inp), '*.{csv,h5ad}' )
 
   emit:
     worker.out.res

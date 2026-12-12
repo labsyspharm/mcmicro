@@ -27,12 +27,23 @@ By default, the pipeline starts from the registration step ([ASHLAR]({{site.base
 {: .fs-5}
 {: .fw-500}
 
+## Parameter types
+
+Every workflow parameter has a type, declared in [config/schema.yml](https://github.com/labsyspharm/mcmicro/blob/master/config/schema.yml). The type determines how a value given on the command line is interpreted:
+
+* **`boolean`**: `true` or `false`. Any other value stops the pipeline with `Parameter <name> expects true or false`. A flag given without a value (e.g., `--tma`) means `true`.
+* **`string`**: the value is used as is (text, paths, comma-separated lists).
+* **`auto`**: `true` and `false` become booleans, whole numbers become integers, and anything else (e.g., `'1 5'`) is used as is.
+
+These rules apply only to values given on the command line. Values in parameter files (`params.yml` in the project directory, or a file passed with `--params`) are used exactly as written in the YAML.
+
 
 ## `start-at` 
 Name of the first step to be executed by the pipeline
 {: .fs-4}
 {: .fw-300}
 
+  * **Type:** `string`
   * **Valid values:** `illumination`, `registration`, `background` (background only), `dearray` (TMA only), `segmentation`, `watershed`, `quantification`, `downstream`
   * **Default:** `registration`
   * **Example:** 
@@ -48,6 +59,7 @@ Name of the final step to be executed by the pipeline
 {: .fs-4}
 {: .fw-300}
 
+  * **Type:** `string`
   * **Valid values:** `illumination`, `registration`, `background` (background only), `dearray` (TMA only), `segmentation`, `quantification`, `downstream`
   * **Default:** `quantification`
   * **Example:**
@@ -89,6 +101,7 @@ workflow:
 {: .fs-4}
 {: .fw-300}
 
+  * **Type:** `boolean`
   * **Valid values:** `true`, `false`
   * **Default:** `false`
   * **Example:**
@@ -103,6 +116,7 @@ workflow:
 {: .fs-4}
 {: .fw-300}
 
+  * **Type:** `auto`
   * **Valid values:** one or more positive integers, each separated with a space
   * **Default:** `1`
   * **Example:**
@@ -117,6 +131,7 @@ workflow:
 {: .fs-4}
 {: .fw-300}
 
+  * **Type:** `boolean`
   * **Valid values:** `true`, `false`
   * **Default:** `false`
   * **Example:**
@@ -133,6 +148,7 @@ workflow:
 {: .fs-4}
 {: .fw-300}
 
+  * **Type:** `string`
   * **Valid values:** A full path to any file
   * **Default:** None
   * **Example:** 
@@ -148,6 +164,7 @@ workflow:
 {: .fs-4}
 {: .fw-300}
 
+  * **Type:** `string`
   * **Valid values:** One or more of `unmicst`, `ilastik`, `mesmer`, `cypository`, `cellpose` specified as a YAML list
   * **Default:** `unmicst`
   * **Example:**
@@ -163,6 +180,7 @@ workflow:
 {: .fs-4}
 {: .fw-300}
 
+  * **Type:** `string`
   * **Valid values:** One or more of `naivestates`, `scimap`, `fastpg`, `scanpy`, `flowsom`
   * **Default:** `scimap`
   * **Example:**
@@ -178,6 +196,7 @@ workflow:
 {: .fs-4}
 {: .fw-300}
 
+  * **Type:** `boolean`
   * **Valid values:** `true`, `false`
   * **Default:** `false`
   * **Example:** 
@@ -192,6 +211,7 @@ workflow:
 {: .fs-4}
 {: .fw-300}
 
+  * **Type:** `string`
   * **Valid values:** `copy`, `move`, `link`, `symlink`, `inherit`
   * **Default:** `inherit`
   * **Example:**
@@ -207,6 +227,7 @@ workflow:
 {: .fs-4}
 {: .fw-300}
 
+  * **Type:** `boolean`
   * **Valid values:** `true`, `false`
   * **Default:** `false`
   * **Example:**
@@ -222,6 +243,7 @@ workflow:
 {: .fs-4}
 {: .fw-300}
 
+  * **Type:** `string`
   * **Valid values:** `backsub`, `imagej-rolling-ball`
   * **Default:** `backsub`
   * **Example:**

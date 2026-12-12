@@ -1,5 +1,3 @@
-import mcmicro.*
-
 // General worker process
 //
 // Inputs:
@@ -15,9 +13,12 @@ import mcmicro.*
 //   model   - a custom model file that a user specifies through --${module.name}-model
 //   inp     - input file to process (e.g., .ome.tif for probability-map generation)
 //   fnOut   - (optional) if not '', outputs will be renamed to this upon publication
-//   outfmt  - a regular expression defining the outputs to capture
-//   step    - name of the pipeline step that is running the worker(s)
+//   outfmt  - a glob pattern defining the outputs to capture
 //   pubDir  - directory to publish outputs to
+//
+// The worker always runs on the inputs it receives. Callers decide whether
+//   their step should run, by passing an empty channel otherwise
+//   (see mcmicro.Flow.gate()).
 //
 // Outputs:
 //   The process captures files matching outfmt and publishes them to pubDir
@@ -27,17 +28,30 @@ process worker {
     container "${params.contPfx}${module.container}:${module.version}"
     tag "${module.name}-${task.index}"
     
-    // Output files in the pre-configured output format (outfmt) and optional plots
-    publishDir "${pubDir}", mode: "${params.publish_dir_mode}",
-      pattern: "$outfmt", saveAs: {fn -> fnOut != '' ? fnOut : fn}
-    publishDir "${pubDir}", mode: "${params.publish_dir_mode}", pattern: 'plots/**'
+    // publishDir may refer to process inputs only inside closures:
+    //   use a closure for path:, and filter with saveAs instead of a dynamic pattern:
 
-    // QC
-    publishDir "${Flow.QC(params.in, module.name)}", mode: "${mcp.workflow['qc-files']}",
-      pattern: 'qc/**', saveAs: { fn -> fn.replaceFirst("qc/","") }
+    // Output files in the pre-configured output format (outfmt) and optional plots
+    publishDir path: { pubDir }, mode: "${params.publish_dir_mode}",
+      saveAs: { fn -> mcmicro.Flow.globMatch(outfmt, fn) ? (fnOut != '' ? fnOut : fn) : null }
+    publishDir path: { pubDir }, mode: "${params.publish_dir_mode}", pattern: 'plots/**'
+
+    // QC: one publishDir per mode, since mode: cannot depend on mcp (see mcmicro.Flow.qcSaveAs)
+    publishDir path: { mcmicro.Flow.QC(params.in, module.name) }, mode: 'copy', pattern: 'qc/**',
+      saveAs: { fn -> mcmicro.Flow.qcSaveAs('copy', mcp.workflow, fn.replaceFirst("qc/","")) }
+    publishDir path: { mcmicro.Flow.QC(params.in, module.name) }, mode: 'move', pattern: 'qc/**',
+      saveAs: { fn -> mcmicro.Flow.qcSaveAs('move', mcp.workflow, fn.replaceFirst("qc/","")) }
+    publishDir path: { mcmicro.Flow.QC(params.in, module.name) }, mode: 'link', pattern: 'qc/**',
+      saveAs: { fn -> mcmicro.Flow.qcSaveAs('link', mcp.workflow, fn.replaceFirst("qc/","")) }
+    publishDir path: { mcmicro.Flow.QC(params.in, module.name) }, mode: 'symlink', pattern: 'qc/**',
+      saveAs: { fn -> mcmicro.Flow.qcSaveAs('symlink', mcp.workflow, fn.replaceFirst("qc/","")) }
+    publishDir path: { mcmicro.Flow.QC(params.in, module.name) }, mode: 'rellink', pattern: 'qc/**',
+      saveAs: { fn -> mcmicro.Flow.qcSaveAs('rellink', mcp.workflow, fn.replaceFirst("qc/","")) }
+    publishDir path: { mcmicro.Flow.QC(params.in, module.name) }, mode: 'copyNoFollow', pattern: 'qc/**',
+      saveAs: { fn -> mcmicro.Flow.qcSaveAs('copyNoFollow', mcp.workflow, fn.replaceFirst("qc/","")) }
     
     // Provenance
-    publishDir "${Flow.QC(params.in, 'provenance')}", mode: 'copy', 
+    publishDir "${mcmicro.Flow.QC(params.in, 'provenance')}", mode: 'copy', 
       pattern: '.command.{sh,log}',
       saveAs: {fn -> fn.replace('.command', "${module.name}-${task.index}")}
 
@@ -45,7 +59,6 @@ process worker {
         val(mcp)
         tuple val(tag), val(module), file(model), path(inp), val(pubDir), val(fnOut)
         val(outfmt)
-        val(step)
 
     output:
 
@@ -61,15 +74,13 @@ process worker {
     // Provenance
     tuple path('.command.sh'), path('.command.log')
 
-    when: Flow.doirun(step, mcp.workflow)
-    
     // We are creating a copy of the model file to deal with some tools locking files
     // Without this copying, the lock prevents parallel execution of multiple processes
     //   if they all use the same model file.
     script:
 
     // Find module specific parameters
-    def opts = "${Opts.moduleOpts(module, mcp)}"
+    def opts = "${mcmicro.Opts.moduleOpts(module, mcp)}"
 
     // Determine if we need to pass the input as a membrane image also
     def mmbr = (opts.indexOf('membrane') > -1 && module.containsKey('membrane-input')) ?
