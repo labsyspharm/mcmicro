@@ -97,6 +97,9 @@ cycle,marker_name
 {: .fs-3}
 *All other columns are optional but can be used to specify additional metadata (e.g., known mapping to cell types) to be used by individual modules.*
 
+{: .fs-3}
+*If you already record channel metadata in a [MITI](https://github.com/miti-consortium/MITI){:target="_blank"} channel table, a `markers.csv` can be exported from it, for example with [Methods Writer](https://suyogpathare.com/methods/){:target="_blank"}.*
+
 <br>
 
 ### Raw images
