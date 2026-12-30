@@ -94,6 +94,8 @@ class PyramidWriter:
                 print("Max projection not possible on single channel image.", file=sys.stderr)
                 sys.exit(1)
             self.channels = [0]
+            self.nuclear_channels = []
+            self.membrane_channels = []
 
         if self.max_projection and len(self.membrane_channels) > 0 and len(self.nuclear_channels) > 0:
             self.channels = [0, 1]
@@ -114,7 +116,8 @@ class PyramidWriter:
             _w = _x2 - _x
             _h = _y2 - _y
 
-        self.num_levels = math.ceil(math.log((max([_h, _w]) / self.peak_size), self.scale)) + 1
+        # Images much smaller than peak_size still need the base level
+        self.num_levels = max(math.ceil(math.log((max([_h, _w]) / self.peak_size), self.scale)) + 1, 1)
 
         rounded_x = np.floor(_x / (self.scale ** (self.num_levels - 1))).astype(int) * (2 ** (self.num_levels - 1))
         self.x = max([rounded_x, 0])
@@ -201,6 +204,8 @@ class PyramidWriter:
                     imgs.append(membrane_img)
             else:
                 imgs = [self.max_projection_channel(self.channels)]
+        elif self.single_channel:
+            imgs = [self.in_data[0][self.y:self.y + self.height, self.x:self.x + self.width]]
         else:
             imgs = [self.in_data[0][ci, self.y:self.y + self.height, self.x:self.x + self.width] for ci in self.channels]
 
