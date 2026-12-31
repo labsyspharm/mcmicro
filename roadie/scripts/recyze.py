@@ -176,19 +176,18 @@ class PyramidWriter:
 
         return tile_shapes
 
-    def max_projection_channel(self, channels):
-        "Compute the maximum projection of the specified channels."
+    def max_projection_channel(self, channels, level=0):
+        "Compute the maximum projection of the specified channels at a pyramid level."
         if not channels:
             channels = self.channels
-        maxprojection = np.max(
-            self.in_data[0][
-                channels,
-                self.y : self.y + self.height,
-                self.x : self.x + self.width,
-            ],
-            axis=0,
-        )
-        return maxprojection
+        return np.max(self.in_data[level][channels], axis=0)
+
+    def max_projections(self, level=0):
+        "Uncropped maximum projections at a pyramid level, one per output channel."
+        imgs = [self.max_projection_channel(self.nuclear_channels, level)]
+        if self.nuclear_channels and self.membrane_channels:
+            imgs.append(self.max_projection_channel(self.membrane_channels, level))
+        return imgs
 
     def base_tiles(self):
         h, w = self.base_shape
@@ -196,14 +195,7 @@ class PyramidWriter:
 
         if self.max_projection:
             # If max projection is enabled, generate the maximum projection image
-            if self.nuclear_channels:
-                nuclear_img = self.max_projection_channel(self.nuclear_channels)
-                imgs = [nuclear_img]
-                if self.membrane_channels:
-                    membrane_img = self.max_projection_channel(self.membrane_channels)
-                    imgs.append(membrane_img)
-            else:
-                imgs = [self.max_projection_channel(self.channels)]
+            imgs = [img[self.y:self.y + self.height, self.x:self.x + self.width] for img in self.max_projections()]
         elif self.single_channel:
             imgs = [self.in_data[0][self.y:self.y + self.height, self.x:self.x + self.width]]
         else:
@@ -233,11 +225,14 @@ class PyramidWriter:
         num_channels, h, w = self.level_full_shapes[level]
         tshape = self.tile_shapes[level] or (h, w)
 
-        for c in self.channels:
-            if self.single_channel:
-                base_img = self.in_data[level]
-            else:
-                base_img = self.in_data[level][c]
+        if self.max_projection:
+            base_imgs = self.max_projections(level)
+        elif self.single_channel:
+            base_imgs = [self.in_data[level]]
+        else:
+            base_imgs = [self.in_data[level][c] for c in self.channels]
+
+        for c, base_img in zip(self.channels, base_imgs):
             img = self.cropped_subres_image(base_img, level)
             if self.verbose:
                 sys.stdout.write(
